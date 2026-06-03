@@ -1,0 +1,2 @@
+ansible-core==2.11.1
+jsonschema==3.2.0

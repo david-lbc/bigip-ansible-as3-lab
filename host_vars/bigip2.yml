@@ -1,0 +1,53 @@
+tenants:
+  dave:
+    apps:
+      - APP-forward-net
+
+do_system:
+  hostname: bigip2.dc1.example.net
+  cliInactivityTimeout: 1200
+  consoleInactivityTimeout: 1200
+  autoCheck: false
+  autoPhonehome: false
+
+do_license:
+  licenseType: regKey
+  regKey: "{{ lookup('env', 'BIGIP2_DO_LICENSE_KEY') }}"
+
+do_vlans:
+  - name: vlan1
+    tag: 204
+    mtu: 1500
+    interfaces:
+      - name: "1.1"
+        tagged: true
+  - name: vlan2
+    tag: 206
+    mtu: 1500
+    interfaces:
+      - name: "1.2"
+        tagged: true
+
+do_self_ips:
+  - name: self-vlan1
+    address: 10.20.20.11/24
+    vlan: vlan1
+    allowService: none
+    trafficGroup: traffic-group-local-only
+  - name: self-vlan2
+    address: 10.30.30.11/24
+    vlan: vlan2
+    allowService: default
+    trafficGroup: traffic-group-local-only
+
+do_routes:
+  - name: default
+    gw: 10.20.20.1
+    network: default
+    mtu: 1500
+
+do_management_routes:
+  - name: mgmt-default
+    gw: "{{ lookup('env', 'BIGIP2_MGMT_GW') | default('192.168.86.1', true) }}"
+    network: default
+    type: interface

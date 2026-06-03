@@ -1,0 +1,25 @@
+---
+- name: Deploy BIG-IP Declarative Onboarding configuration
+  hosts: bigip
+  connection: local
+  gather_facts: no
+
+  tasks:
+    - name: Generate Declarative Onboarding folders
+      file:
+        path: "{{ item }}"
+        state: directory
+      loop:
+        - "{{ backup_dir }}"
+        - "{{ backup_dir }}/do"
+        - "{{ backup_dir }}/do/json"
+        - "{{ backup_dir }}/do/yaml"
+      run_once: yes
+
+    - name: Generate Declarative Onboarding
+      import_role:
+        name: bigip_do_gen
+
+    - name: Deploy Declarative Onboarding
+      import_role:
+        name: bigip_do_deploy

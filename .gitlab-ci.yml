@@ -1,0 +1,57 @@
+image: python:3.9-slim
+
+stages:
+  - validate
+  - deploy_do
+  - deploy_apps
+
+variables:
+  ANSIBLE_FORCE_COLOR: "true"
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+
+cache:
+  key: "$CI_COMMIT_REF_SLUG"
+  paths:
+    - .cache/pip
+    - collections
+
+.ansible_before_script:
+  before_script:
+    - python --version
+    - python -m pip install --upgrade pip
+    - pip install -r requirements.txt
+    - ansible-galaxy collection install -r requirements.yml -p ./collections
+
+validate_declarations:
+  stage: validate
+  extends: .ansible_before_script
+  script:
+    - ansible-playbook do_gen_playbook.yml --syntax-check
+    - ansible-playbook gen_playbook.yml --syntax-check
+    - ansible-playbook do_gen_playbook.yml
+    - ansible-playbook gen_playbook.yml
+
+deploy_do:
+  stage: deploy_do
+  extends: .ansible_before_script
+  resource_group: f5-lab
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+      when: manual
+      allow_failure: false
+    - when: never
+  script:
+    - ansible-playbook do_deploy_playbook.yml --limit "${BIGIP_LIMIT:-bigip}"
+
+deploy_apps:
+  stage: deploy_apps
+  extends: .ansible_before_script
+  resource_group: f5-lab
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+      when: manual
+      allow_failure: false
+    - when: never
+  script:
+    - ansible-playbook gen_playbook.yml --limit "${BIGIP_LIMIT:-bigip}"
+    - ansible-playbook deploy_playbook.yml --limit "${BIGIP_LIMIT:-bigip}"

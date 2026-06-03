@@ -1,0 +1,218 @@
+#jinja2: trim_blocks: True, lstrip_blocks: True
+{% set declaration = {
+  'schemaVersion': do_schema_version | default('1.0.0'),
+  'class': 'Device',
+  'async': do_async | default(true) | bool,
+  'label': do_label | default('Declarative onboarding for ' ~ inventory_hostname)
+} %}
+{% if do_webhook is defined and (do_webhook | string | length) > 0 %}
+{% set _ = declaration.update({'webhook': do_webhook}) %}
+{% endif %}
+{% set common = {'class': 'Tenant'} %}
+
+{% set system_source = do_system | default({}) %}
+{% if system_source | length > 0 %}
+{% set system = {'class': 'System'} %}
+{% for key in [
+  'hostname',
+  'cliInactivityTimeout',
+  'consoleInactivityTimeout',
+  'autoCheck',
+  'autoPhonehome',
+  'guiAuditLog',
+  'tmshAuditLog',
+  'mcpAuditLog',
+  'guiSecurityBanner',
+  'guiSecurityBannerText'
+] %}
+{% if system_source[key] is defined %}
+{% set _ = system.update({key: system_source[key]}) %}
+{% endif %}
+{% endfor %}
+{% set _ = common.update({do_system_name | default('system'): system}) %}
+{% endif %}
+
+{% set license_source = do_license | default({}) %}
+{% if license_source.regKey is defined and (license_source.regKey | string | length) > 0 %}
+{% set license = {
+  'class': 'License',
+  'licenseType': license_source.licenseType | default('regKey'),
+  'regKey': license_source.regKey
+} %}
+{% for key in [
+  'bigIqHost',
+  'username',
+  'password',
+  'reachable',
+  'hypervisor',
+  'skuKeyword1',
+  'skuKeyword2',
+  'unitOfMeasure',
+  'chargebackTag',
+  'revokeCurrent'
+] %}
+{% if license_source[key] is defined %}
+{% set _ = license.update({key: license_source[key]}) %}
+{% endif %}
+{% endfor %}
+{% set _ = common.update({do_license_name | default('license'): license}) %}
+{% endif %}
+
+{% set dns_source = do_dns | default({}) %}
+{% if dns_source | length > 0 %}
+{% set dns = {'class': 'DNS'} %}
+{% for key in ['nameServers', 'search'] %}
+{% if dns_source[key] is defined %}
+{% set _ = dns.update({key: dns_source[key]}) %}
+{% endif %}
+{% endfor %}
+{% set _ = common.update({do_dns_name | default('dns'): dns}) %}
+{% endif %}
+
+{% set ntp_source = do_ntp | default({}) %}
+{% if ntp_source | length > 0 %}
+{% set ntp = {'class': 'NTP'} %}
+{% for key in ['servers', 'timezone'] %}
+{% if ntp_source[key] is defined %}
+{% set _ = ntp.update({key: ntp_source[key]}) %}
+{% endif %}
+{% endfor %}
+{% set _ = common.update({do_ntp_name | default('ntp'): ntp}) %}
+{% endif %}
+
+{% set provisioning_source = do_provisioning | default({}) %}
+{% if provisioning_source | length > 0 %}
+{% set _ = common.update({do_provisioning_name | default('provisioning'): {'class': 'Provision'} | combine(provisioning_source)}) %}
+{% endif %}
+
+{% for user_name, user_value in (do_users | default({})).items() %}
+{% set user_type = user_value.userType | default('regular') %}
+{% set root_secret_ok = user_type == 'root' and (user_value.oldPassword | default('') | string | length) > 0 and (user_value.newPassword | default('') | string | length) > 0 %}
+{% set regular_secret_ok = user_type != 'root' and (user_value.password | default('') | string | length) > 0 %}
+{% if root_secret_ok or regular_secret_ok %}
+{% set _ = common.update({user_name: {'class': 'User'} | combine(user_value)}) %}
+{% endif %}
+{% endfor %}
+
+{% for route_domain in do_route_domains | default([]) %}
+{% if route_domain.name is defined %}
+{% set route_domain_object = {'class': 'RouteDomain'} %}
+{% for key in ['id', 'parent', 'strict', 'vlans', 'connectionLimit', 'bandwidthControllerPolicy', 'routingProtocols'] %}
+{% if route_domain[key] is defined %}
+{% set _ = route_domain_object.update({key: route_domain[key]}) %}
+{% endif %}
+{% endfor %}
+{% set _ = common.update({route_domain.name: route_domain_object}) %}
+{% endif %}
+{% endfor %}
+
+{% for trunk in do_trunks | default([]) %}
+{% if trunk.name is defined %}
+{% set trunk_object = {'class': 'Trunk'} %}
+{% for key in ['interfaces', 'lacpEnabled', 'lacpMode', 'lacpTimeout', 'mtu'] %}
+{% if trunk[key] is defined %}
+{% set _ = trunk_object.update({key: trunk[key]}) %}
+{% endif %}
+{% endfor %}
+{% set _ = common.update({trunk.name: trunk_object}) %}
+{% endif %}
+{% endfor %}
+
+{% for vlan in do_vlans | default([]) %}
+{% if vlan.name is defined %}
+{% set vlan_object = {'class': 'VLAN'} %}
+{% for key in ['tag', 'mtu', 'interfaces', 'cmpHash', 'failsafeEnabled', 'failsafeAction', 'failsafeTimeout'] %}
+{% if vlan[key] is defined %}
+{% set _ = vlan_object.update({key: vlan[key]}) %}
+{% endif %}
+{% endfor %}
+{% set _ = common.update({vlan.name: vlan_object}) %}
+{% endif %}
+{% endfor %}
+
+{% for self_ip in do_self_ips | default([]) %}
+{% if self_ip.name is defined %}
+{% set self_ip_object = {'class': 'SelfIp'} %}
+{% for key in ['address', 'vlan', 'allowService', 'trafficGroup'] %}
+{% if self_ip[key] is defined %}
+{% set _ = self_ip_object.update({key: self_ip[key]}) %}
+{% endif %}
+{% endfor %}
+{% set _ = common.update({self_ip.name: self_ip_object}) %}
+{% endif %}
+{% endfor %}
+
+{% for route in do_routes | default([]) %}
+{% if route.name is defined %}
+{% set route_object = {'class': 'Route'} %}
+{% for key in ['gw', 'network', 'mtu'] %}
+{% if route[key] is defined %}
+{% set _ = route_object.update({key: route[key]}) %}
+{% endif %}
+{% endfor %}
+{% set _ = common.update({route.name: route_object}) %}
+{% endif %}
+{% endfor %}
+
+{% for route in do_management_routes | default([]) %}
+{% if route.name is defined %}
+{% set route_object = {'class': 'ManagementRoute'} %}
+{% for key in ['gw', 'network', 'mtu', 'type'] %}
+{% if route[key] is defined %}
+{% set _ = route_object.update({key: route[key]}) %}
+{% endif %}
+{% endfor %}
+{% set _ = common.update({route.name: route_object}) %}
+{% endif %}
+{% endfor %}
+
+{% for server in do_syslog_remote_servers | default([]) %}
+{% if server.name is defined %}
+{% set server_object = {'class': 'SyslogRemoteServer'} %}
+{% for key in ['host', 'localIp', 'remotePort'] %}
+{% if server[key] is defined %}
+{% set _ = server_object.update({key: server[key]}) %}
+{% endif %}
+{% endfor %}
+{% set _ = common.update({server.name: server_object}) %}
+{% endif %}
+{% endfor %}
+
+{% set snmp_agent_source = do_snmp_agent | default({}) %}
+{% if snmp_agent_source | length > 0 %}
+{% set _ = common.update({do_snmp_agent_name | default('snmpAgent'): {'class': 'SnmpAgent'} | combine(snmp_agent_source)}) %}
+{% endif %}
+
+{% for object_name, object_value in (do_snmp_users | default({})).items() %}
+{% set _ = common.update({object_name: {'class': 'SnmpUser'} | combine(object_value)}) %}
+{% endfor %}
+
+{% for object_name, object_value in (do_snmp_communities | default({})).items() %}
+{% set _ = common.update({object_name: {'class': 'SnmpCommunity'} | combine(object_value)}) %}
+{% endfor %}
+
+{% set snmp_trap_events_source = do_snmp_trap_events | default({}) %}
+{% if snmp_trap_events_source | length > 0 %}
+{% set _ = common.update({do_snmp_trap_events_name | default('snmpTrapEvents'): {'class': 'SnmpTrapEvents'} | combine(snmp_trap_events_source)}) %}
+{% endif %}
+
+{% for object_name, object_value in (do_snmp_trap_destinations | default({})).items() %}
+{% set _ = common.update({object_name: {'class': 'SnmpTrapDestination'} | combine(object_value)}) %}
+{% endfor %}
+
+{% set httpd_source = do_httpd | default({}) %}
+{% if httpd_source | length > 0 %}
+{% set _ = common.update({do_httpd_name | default('httpd'): {'class': 'HTTPD'} | combine(httpd_source)}) %}
+{% endif %}
+
+{% set sshd_source = do_sshd | default({}) %}
+{% if sshd_source | length > 0 %}
+{% set _ = common.update({do_sshd_name | default('sshd'): {'class': 'SSHD'} | combine(sshd_source)}) %}
+{% endif %}
+
+{% for object_name, object_value in (do_extra_common_objects | default({})).items() %}
+{% set _ = common.update({object_name: object_value}) %}
+{% endfor %}
+
+{% set _ = declaration.update({'Common': common}) %}
+{{ declaration | to_nice_yaml(indent=2, sort_keys=False) }}

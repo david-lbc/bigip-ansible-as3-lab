@@ -1,0 +1,53 @@
+do_schema_version: "1.0.0"
+do_async: true
+do_no_log: true
+do_label: "Enterprise Declarative Onboarding for {{ inventory_hostname }}"
+
+do_provisioning:
+  ltm: nominal
+  asm: none
+  apm: none
+  gtm: none
+  afm: none
+
+do_dns:
+  nameServers:
+    - 10.0.0.10
+    - 10.0.0.11
+  search:
+    - example.net
+
+do_ntp:
+  servers:
+    - 10.0.0.20
+    - 10.0.0.21
+  timezone: UTC
+
+do_users:
+  admin:
+    userType: regular
+    password: "{{ lookup('env', 'BIGIP_TARGET_ADMIN_PASSWORD') | default(as3_deploy_password, true) }}"
+    shell: bash
+    partitionAccess:
+      all-partitions:
+        role: admin
+
+do_httpd:
+  allow:
+    - 10.0.0.0/8
+
+do_sshd:
+  allow:
+    - 10.0.0.0/8
+  inactivityTimeout: 1200
+
+do_syslog_remote_servers:
+  - name: LocalDCSyslog
+    host: 10.0.0.30
+    remotePort: 514
+
+do_snmp_agent:
+  contact: NetOps <netops@example.net>
+  location: Lab DC1
+  allowList:
+    - 10.0.0.0/8

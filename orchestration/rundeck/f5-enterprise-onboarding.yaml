@@ -1,0 +1,26 @@
+- defaultTab: nodes
+  description: BIG-IP VE onboarding workflow wrapper around GitLab/AWX/Ansible jobs.
+  executionEnabled: true
+  id: f5-enterprise-onboarding
+  loglevel: INFO
+  name: f5-enterprise-onboarding
+  nodeFilterEditable: false
+  options:
+    - name: bigip_limit
+      description: Ansible limit, for example bigip1 or bigip.
+      required: true
+      value: bigip
+    - name: change_ticket
+      description: Approval or change-control reference.
+      required: true
+  scheduleEnabled: true
+  sequence:
+    keepgoing: false
+    strategy: node-first
+    commands:
+      - description: Trigger GitLab deploy_do manual job or AWX f5-do-deploy template.
+        exec: "echo trigger deploy_do for ${option.bigip_limit} under ${option.change_ticket}"
+      - description: Wait for BIG-IP management/API readiness after DO.
+        exec: "echo wait for post-DO readiness"
+      - description: Trigger GitLab deploy_apps manual job or AWX f5-app-deploy template.
+        exec: "echo trigger deploy_apps for ${option.bigip_limit}"

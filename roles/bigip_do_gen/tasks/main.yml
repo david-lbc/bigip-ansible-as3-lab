@@ -1,0 +1,64 @@
+- name: Set Declarative Onboarding artifact paths
+  set_fact:
+    do_yaml_path: "{{ backup_dir }}/do/yaml/{{ inventory_hostname }}.yml"
+    do_json_path: "{{ backup_dir }}/do/json/{{ inventory_hostname }}.json"
+  when: do_enabled | default(true) | bool
+
+- name: Require minimum Declarative Onboarding intent
+  assert:
+    that:
+      - do_system is defined
+      - do_system.hostname is defined
+      - do_provisioning is defined
+      - do_provisioning | length > 0
+    fail_msg: >-
+      Define do_system.hostname and do_provisioning for each BIG-IP before
+      generating Declarative Onboarding.
+  when: do_enabled | default(true) | bool
+
+- name: Template Declarative Onboarding
+  template:
+    src: onboarding.j2
+    dest: "{{ do_yaml_path }}"
+  diff: "{{ not (do_no_log | default(true) | bool) }}"
+  no_log: "{{ do_no_log | default(true) | bool }}"
+  when: do_enabled | default(true) | bool
+
+- name: Parse generated Declarative Onboarding YAML
+  set_fact:
+    do_declaration: "{{ lookup('file', do_yaml_path) | from_yaml }}"
+  no_log: "{{ do_no_log | default(true) | bool }}"
+  when: do_enabled | default(true) | bool
+
+- name: Validate generated Declarative Onboarding shape
+  assert:
+    that:
+      - do_declaration.class == 'Device'
+      - do_declaration.schemaVersion is defined
+      - do_declaration.Common.class == 'Tenant'
+      - do_declaration.Common | length > 1
+    fail_msg: "Generated Declarative Onboarding declaration is missing the Device/Common shape."
+  when: do_enabled | default(true) | bool
+
+- name: Normalize Declarative Onboarding YAML
+  copy:
+    content: "{{ do_declaration | to_nice_yaml(indent=2, sort_keys=False) }}"
+    dest: "{{ do_yaml_path }}"
+  diff: "{{ not (do_no_log | default(true) | bool) }}"
+  no_log: "{{ do_no_log | default(true) | bool }}"
+  when: do_enabled | default(true) | bool
+
+- name: Generate Declarative Onboarding JSON
+  copy:
+    content: "{{ do_declaration | to_nice_json }}"
+    dest: "{{ do_json_path }}"
+  diff: "{{ not (do_no_log | default(true) | bool) }}"
+  no_log: "{{ do_no_log | default(true) | bool }}"
+  when: do_enabled | default(true) | bool
+
+- name: Report Declarative Onboarding artifact paths
+  debug:
+    msg:
+      - "Generated DO YAML: {{ do_yaml_path }}"
+      - "Generated DO JSON: {{ do_json_path }}"
+  when: do_enabled | default(true) | bool

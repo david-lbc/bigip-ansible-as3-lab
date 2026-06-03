@@ -3,8 +3,23 @@ all:
     bigip:
       hosts:
         bigip1:
-          ansible_host: 192.168.86.154
+          ansible_host: "{{ lookup('env', 'BIGIP1_MGMT_IP') | default('192.168.86.154', true) }}"
+          site: dc1
+          device_role: active
+        bigip2:
+          ansible_host: "{{ lookup('env', 'BIGIP2_MGMT_IP') | default('192.168.86.155', true) }}"
+          site: dc1
+          device_role: standby
 
   vars:
-    admin_user: admin
-    admin_password: admin
+    bigip_user: "{{ lookup('env', 'BIGIP_USER') | default('admin', true) }}"
+    bigip_password: "{{ lookup('env', 'BIGIP_PASSWORD') }}"
+    do_deploy_user: "{{ lookup('env', 'BIGIP_DO_USER') | default(bigip_user, true) }}"
+    do_deploy_password: "{{ lookup('env', 'BIGIP_DO_PASSWORD') | default(bigip_password, true) }}"
+    as3_deploy_user: "{{ lookup('env', 'BIGIP_AS3_USER') | default(bigip_user, true) }}"
+    as3_deploy_password: "{{ lookup('env', 'BIGIP_AS3_PASSWORD') | default(bigip_password, true) }}"
+    validate_certs: "{{ lookup('env', 'BIGIP_VALIDATE_CERTS') | default('false', true) | bool }}"
+
+    # Backward-compatible names used by the original AS3 deploy role.
+    admin_user: "{{ bigip_user }}"
+    admin_password: "{{ bigip_password }}"

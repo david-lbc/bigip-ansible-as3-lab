@@ -1,0 +1,101 @@
+- name: Set Declarative Onboarding deploy facts
+  set_fact:
+    do_json_path: "{{ backup_dir }}/do/json/{{ inventory_hostname }}.json"
+    do_auth_user: "{{ do_deploy_user | default(admin_user, true) }}"
+    do_auth_password: "{{ do_deploy_password | default(admin_password, true) }}"
+    do_task_incomplete_statuses:
+      - RUNNING
+      - STARTED
+      - PENDING
+      - IN_PROGRESS
+  no_log: true
+  when: do_enabled | default(true) | bool
+
+- name: Require BIG-IP credentials for Declarative Onboarding
+  assert:
+    that:
+      - do_auth_user | string | length > 0
+      - do_auth_password | string | length > 0
+    fail_msg: >-
+      Set DO deploy credentials with BIGIP_DO_USER/BIGIP_DO_PASSWORD or the
+      shared BIGIP_USER/BIGIP_PASSWORD variables before deploying.
+  when: do_enabled | default(true) | bool
+
+- name: Check Declarative Onboarding JSON exists
+  stat:
+    path: "{{ do_json_path }}"
+  register: do_json_stat
+  when: do_enabled | default(true) | bool
+
+- name: Require generated Declarative Onboarding JSON
+  assert:
+    that:
+      - do_json_stat.stat.exists
+    fail_msg: "Run do_gen_playbook.yml before do_deploy_playbook.yml."
+  when: do_enabled | default(true) | bool
+
+- name: Deploy Declarative Onboarding to BIG-IP
+  uri:
+    url: "https://{{ hostvars[inventory_hostname].ansible_host }}/mgmt/shared/declarative-onboarding?async=true"
+    method: POST
+    user: "{{ do_auth_user }}"
+    password: "{{ do_auth_password }}"
+    force_basic_auth: true
+    validate_certs: "{{ validate_certs | default(false) | bool }}"
+    body: "{{ lookup('file', do_json_path) | from_json }}"
+    body_format: json
+    status_code:
+      - 200
+      - 202
+    return_content: true
+  register: do_submit_response
+  no_log: true
+  when: do_enabled | default(true) | bool
+
+- name: Capture Declarative Onboarding task id
+  set_fact:
+    do_task_id: >-
+      {{
+        do_submit_response.json.id
+        | default((do_submit_response.json.selfLink | default('')).split('/')[-1], true)
+      }}
+  no_log: true
+  when: do_enabled | default(true) | bool
+
+- name: Require Declarative Onboarding task id
+  assert:
+    that:
+      - do_task_id | string | length > 0
+    fail_msg: "Declarative Onboarding did not return an async task id."
+  when: do_enabled | default(true) | bool
+
+- name: Wait for Declarative Onboarding task completion
+  uri:
+    url: "https://{{ hostvars[inventory_hostname].ansible_host }}/mgmt/shared/declarative-onboarding/task/{{ do_task_id }}"
+    method: GET
+    user: "{{ do_auth_user }}"
+    password: "{{ do_auth_password }}"
+    force_basic_auth: true
+    validate_certs: "{{ validate_certs | default(false) | bool }}"
+    status_code: 200
+    return_content: true
+  register: do_task_response
+  no_log: true
+  until: >-
+    do_task_response.json.result is defined and
+    (do_task_response.json.result.status | default('RUNNING')) not in do_task_incomplete_statuses
+  retries: "{{ do_task_retries | default(60) }}"
+  delay: "{{ do_task_delay | default(10) }}"
+  failed_when: >-
+    do_task_response.json.result is not defined or
+    (do_task_response.json.result.code | default(500) | int) >= 400 or
+    (do_task_response.json.result.status | default('ERROR')) not in ['OK', 'WARN', 'WARNING']
+  when: do_enabled | default(true) | bool
+
+- name: Print Declarative Onboarding result
+  debug:
+    msg: >-
+      DO {{ inventory_hostname }} finished with
+      {{ do_task_response.json.result.status }}:
+      {{ do_task_response.json.result.message | default('no message') }}
+  when: do_enabled | default(true) | bool

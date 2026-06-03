@@ -1,4 +1,7 @@
 *.retry
-backup/json/*.json
-backup/yaml/*.yml
+backup/**/*.json
+backup/**/*.yml
 .env
+.vault_pass*
+.cache/
+collections/

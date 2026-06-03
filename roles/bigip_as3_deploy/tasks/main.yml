@@ -2,9 +2,9 @@
   uri:
     url: "https://{{ hostvars[inventory_hostname].ansible_host }}/mgmt/shared/appsvcs/declare?async=true"
     method: POST
-    user: "{{ admin_user }}"
-    password: "{{ admin_password }}"
-    validate_certs: no
+    user: "{{ as3_deploy_user | default(admin_user, true) }}"
+    password: "{{ as3_deploy_password | default(admin_password, true) }}"
+    validate_certs: "{{ validate_certs | default(false) | bool }}"
     body: "{{ lookup('file', '{{ backup_dir }}/json/{{ inventory_hostname }}.json') }}"
     body_format: json
     status_code: [200, 202]
@@ -15,9 +15,9 @@
   uri:
     url: "https://{{ hostvars[inventory_hostname].ansible_host }}/mgmt/shared/appsvcs/task/{{ result.json.id }}"
     status_code: 200
-    user: "{{ admin_user }}"
-    password: "{{ admin_password }}"
-    validate_certs: no
+    user: "{{ as3_deploy_user | default(admin_user, true) }}"
+    password: "{{ as3_deploy_password | default(admin_password, true) }}"
+    validate_certs: "{{ validate_certs | default(false) | bool }}"
   register: response
   no_log: true
   until: response.json.results | selectattr("message", "equalto", "in progress") | list | count < 1
